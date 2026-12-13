@@ -22,32 +22,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Background = Color(0xFF090909)
-private val SurfaceDark = Color(0xFF171717)
-private val AccentRed = Color(0xFFE53935)
-private val Muted = Color(0xFF9B9B9B)
+private val Bg = Color(0xFF08090C)
+private val Panel = Color(0xFF14161C)
+private val PanelRaised = Color(0xFF1C1F27)
+private val Red = Color(0xFFFF3548)
+private val TextMuted = Color(0xFF9297A5)
+private val Green = Color(0xFF56D69A)
 
 class MainActivity : ComponentActivity() {
-    // Replace only after verifying the official game's Android package ID.
-    private val officialGamePackage = "com.storm.russia"
-    private val gameInstalled = mutableStateOf(false)
+    // Keep this package ID until the installed client is deliberately changed.
+    private val gamePackage = "com.storm.russia"
+    private val installed = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        gameInstalled.value = isGameInstalled()
+        installed.value = isGameInstalled()
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = AccentRed,
-                    background = Background,
-                    surface = SurfaceDark
-                )
-            ) {
-                LauncherHome(
-                    gameInstalled = gameInstalled.value,
-                    onPlay = { launchOfficialGame() },
-                    onInstall = { showIntegrationNotice() },
-                    onUpdate = { showIntegrationNotice() }
+            MaterialTheme(colorScheme = darkColorScheme(
+                primary = Red,
+                background = Bg,
+                surface = Panel,
+                onBackground = Color.White,
+                onSurface = Color.White
+            )) {
+                BlackGlobalApp(
+                    gameInstalled = installed.value,
+                    onPlay = ::launchGame,
+                    onInstall = { notice("Источник установки пока не настроен.") }
                 )
             }
         }
@@ -55,252 +56,186 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        gameInstalled.value = isGameInstalled()
+        installed.value = isGameInstalled()
     }
 
     private fun isGameInstalled(): Boolean = try {
-        packageManager.getApplicationInfo(officialGamePackage, 0)
+        packageManager.getApplicationInfo(gamePackage, 0)
         true
     } catch (_: PackageManager.NameNotFoundException) {
         false
     }
 
-    private fun launchOfficialGame() {
-
-        val launchIntent = packageManager.getLaunchIntentForPackage(officialGamePackage)
-        if (launchIntent == null) {
-            Toast.makeText(this, "Официальный клиент не найден. Установите игру.", Toast.LENGTH_LONG).show()
-        } else {
-            startActivity(launchIntent)
-        }
+    private fun launchGame() {
+        val intent = packageManager.getLaunchIntentForPackage(gamePackage)
+        if (intent == null) notice("Клиент $gamePackage не найден на устройстве.")
+        else startActivity(intent)
     }
 
-    private fun showIntegrationNotice() {
-        Toast.makeText(
-            this,
-            "Интеграция ожидает официальный APK, package ID и источник обновлений.",
-            Toast.LENGTH_LONG
-        ).show()
+    private fun notice(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 }
 
 @Composable
-private fun LauncherHome(
+private fun BlackGlobalApp(
     gameInstalled: Boolean,
     onPlay: () -> Unit,
-    onInstall: () -> Unit,
-    onUpdate: () -> Unit
+    onInstall: () -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val contextForToast = androidx.compose.ui.platform.LocalContext.current
-    val tabNames = listOf("Главная", "Серверы", "Обновления", "Профиль")
-    val tabIcons = listOf(
-        Icons.Default.Home,
-        Icons.Default.Dns,
-        Icons.Default.SystemUpdate,
-        Icons.Default.Person
-    )
+    var tab by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Главная", "Сервер", "Обновления", "Профиль")
+    val icons = listOf(Icons.Default.Home, Icons.Default.Dns, Icons.Default.SystemUpdate, Icons.Default.Person)
 
     Scaffold(
-        containerColor = Background,
+        containerColor = Bg,
         bottomBar = {
-            NavigationBar(containerColor = SurfaceDark) {
-                tabNames.forEachIndexed { index, name ->
+            NavigationBar(containerColor = Panel, contentColor = Color.White) {
+                tabs.forEachIndexed { index, label ->
                     NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Icon(tabIcons[index], contentDescription = name) },
-                        label = { Text(name, fontSize = 10.sp) },
+                        selected = tab == index,
+                        onClick = { tab = index },
+                        icon = { Icon(icons[index], contentDescription = label) },
+                        label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Medium) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = AccentRed,
-                            selectedTextColor = AccentRed,
-                            indicatorColor = AccentRed.copy(alpha = 0.15f),
-                            unselectedIconColor = Muted,
-                            unselectedTextColor = Muted
+                            selectedIconColor = Red,
+                            selectedTextColor = Red,
+                            indicatorColor = Red.copy(alpha = 0.13f),
+                            unselectedIconColor = TextMuted,
+                            unselectedTextColor = TextMuted
                         )
                     )
                 }
             }
         }
     ) { padding ->
+        when (tab) {
+            0 -> HomeScreen(padding, gameInstalled, onPlay, onInstall, { tab = 1 }, { tab = 2 })
+            1 -> ServerScreen(padding)
+            2 -> UpdatesScreen(padding)
+            else -> ProfileScreen(padding, gameInstalled)
+        }
+    }
+}
+
+@Composable
+private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxSize().background(Bg).padding(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun BrandHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(46.dp).background(
+                Brush.linearGradient(listOf(Red, Color(0xFF8F1425))),
+                RoundedCornerShape(14.dp)
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("BG", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("BLACK GLOBAL", fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+            Text("COMMUNITY LAUNCHER", fontSize = 9.sp, color = TextMuted, letterSpacing = 2.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(color = Green.copy(alpha = 0.12f), shape = CircleShape) {
+            Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).background(Green, CircleShape))
+                Spacer(Modifier.width(6.dp))
+                Text("LAUNCHER", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    padding: PaddingValues,
+    gameInstalled: Boolean,
+    onPlay: () -> Unit,
+    onInstall: () -> Unit,
+    openServers: () -> Unit,
+    openUpdates: () -> Unit
+) {
+    Page(Modifier.padding(padding)) {
+        BrandHeader()
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(15.dp),
+            contentPadding = PaddingValues(bottom = 12.dp)
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(44.dp).background(AccentRed, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("BG", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("BLACK GLOBAL", fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                        Text("GAME LAUNCHER", fontSize = 10.sp, color = Muted, letterSpacing = 2.sp)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Surface(color = Color(0xFF292016), shape = CircleShape) {
-                        Text(
-                            "SETUP",
-                            color = Color(0xFFFFC266),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-            }
-
-            item {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(178.dp)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF581414), Color(0xFF211111), Color(0xFF111111))
-                            ),
-                            RoundedCornerShape(22.dp)
-                        ).padding(20.dp)
+                    Modifier.fillMaxWidth().height(170.dp).background(
+                        Brush.linearGradient(listOf(Color(0xFF551522), Color(0xFF24121B), Color(0xFF171820))),
+                        RoundedCornerShape(24.dp)
+                    ).padding(22.dp)
                 ) {
                     Column(Modifier.align(Alignment.CenterStart)) {
-                        Text("ТВОЙ ГОРОД.", fontSize = 25.sp, fontWeight = FontWeight.Black)
-                        Text("ТВОИ ПРАВИЛА.", fontSize = 25.sp, color = AccentRed, fontWeight = FontWeight.Black)
-                        Spacer(Modifier.height(9.dp))
-                        Text("Добро пожаловать в Black Russia", color = Color.LightGray, fontSize = 12.sp)
+                        Text("ТВОЯ ИГРА.", fontSize = 27.sp, fontWeight = FontWeight.Black)
+                        Text("ТВОЯ ИСТОРИЯ.", fontSize = 27.sp, fontWeight = FontWeight.Black, color = Red)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Добро пожаловать в BLACK GLOBAL", color = Color(0xFFD4D5DA), fontSize = 12.sp)
                     }
-                    Icon(
-                        Icons.Default.LocationCity,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.09f),
-                        modifier = Modifier.align(Alignment.CenterEnd).size(112.dp)
-                    )
+                    Icon(Icons.Default.Bolt, null, tint = Color.White.copy(alpha = 0.08f), modifier = Modifier.align(Alignment.CenterEnd).size(118.dp))
                 }
             }
-
             item {
-                SectionTitle("ИГРОВОЙ ЦЕНТР")
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                Text("ИГРОВОЙ ЦЕНТР", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.SportsEsports, null, tint = AccentRed)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Black Russia", fontWeight = FontWeight.Bold)
-                                Text(if (gameInstalled) "Игра установлена" else "Игра не обнаружена", color = if (gameInstalled) Color(0xFF75D69A) else Muted, fontSize = 12.sp)
+                            Box(Modifier.size(42.dp).background(Red.copy(alpha = 0.13f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.SportsEsports, null, tint = Red)
                             }
-                            Text("—", color = Muted)
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Игровой клиент", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(if (gameInstalled) "Установлен • com.storm.russia" else "Не найден на устройстве", color = if (gameInstalled) Green else TextMuted, fontSize = 11.sp)
+                            }
+                            Icon(Icons.Default.ChevronRight, null, tint = TextMuted)
                         }
                         Button(
                             onClick = onPlay,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(13.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentRed)
+                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Red)
                         ) {
                             Icon(Icons.Default.PlayArrow, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("ИГРАТЬ", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            Text("ИГРАТЬ", fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                         }
-                        OutlinedButton(
-                            onClick = onInstall,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(13.dp)
-                        ) {
+                        OutlinedButton(onClick = onInstall, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                             Icon(Icons.Default.Download, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("ИСТОЧНИК УСТАНОВКИ НЕ ПОДКЛЮЧЁН")
+                            Text("УСТАНОВКА КЛИЕНТА")
                         }
                     }
                 }
             }
-
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.weight(1f).height(112.dp),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                        shape = RoundedCornerShape(18.dp),
-                        onClick = { selectedTab = 1 }
-                    ) {
-                        Row(
-                            Modifier.fillMaxSize().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Dns, null, tint = AccentRed, modifier = Modifier.size(30.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("СЕРВЕРЫ", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                                Text("Выбрать игровой сервер", color = Muted, fontSize = 11.sp)
-                            }
-                            Spacer(Modifier.weight(1f))
-                            Icon(Icons.Default.ChevronRight, null, tint = Muted)
-                        }
-                    }
-                    Card(
-                        modifier = Modifier.weight(1f).height(112.dp),
-                        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                        shape = RoundedCornerShape(18.dp),
-                        onClick = { Toast.makeText(contextForToast, "Ссылки на официальные соцсети добавим после подтверждения адресов.", Toast.LENGTH_LONG).show() }
-                    ) {
-                        Row(
-                            Modifier.fillMaxSize().padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Groups, null, tint = AccentRed, modifier = Modifier.size(30.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("СОЦСЕТИ", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                                Text("Новости и сообщество", color = Muted, fontSize = 11.sp)
-                            }
-                            Spacer(Modifier.weight(1f))
-                            Icon(Icons.Default.ChevronRight, null, tint = Muted)
-                        }
-                    }
+                Text("БЫСТРЫЙ ДОСТУП", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QuickTile("СЕРВЕР", "MazeHost • CRMP", Icons.Default.Dns, Modifier.weight(1f), openServers)
+                    QuickTile("ОБНОВЛЕНИЯ", "Версия и новости", Icons.Default.SystemUpdate, Modifier.weight(1f), openUpdates)
                 }
             }
-
             item {
-                SectionTitle("ОБНОВЛЕНИЯ")
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                    shape = RoundedCornerShape(16.dp),
-                    onClick = onUpdate
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.CloudDownload, null, tint = AccentRed)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Проверить обновления", fontWeight = FontWeight.SemiBold)
-                            Text("Версия лаунчера 0.1.0", color = Muted, fontSize = 11.sp)
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Info, null, tint = Red)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("BLACK GLOBAL • РАННИЙ ДОСТУП", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Сервер и обновления подключаются", color = TextMuted, fontSize = 10.sp)
                         }
-                        Icon(Icons.Default.ChevronRight, null, tint = Muted)
-                    }
-                }
-            }
-
-            item {
-                SectionTitle("СОСТОЯНИЕ ПРОЕКТА")
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatusRow("Black Russia", if (gameInstalled) "Установлена" else "Не найдена")
-                        StatusRow("Источник обновлений", "Не настроен")
-                        StatusRow("Версия лаунчера", "0.1.0")
                     }
                 }
             }
@@ -309,21 +244,88 @@ private fun LauncherHome(
 }
 
 @Composable
-private fun SectionTitle(title: String) {
-    Text(
-        title,
-        color = Muted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp,
-        modifier = Modifier.padding(bottom = 8.dp)
-    )
+private fun QuickTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = modifier.height(94.dp), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp)) {
+        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Icon(icon, null, tint = Red)
+            Column {
+                Text(title, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                Text(subtitle, color = TextMuted, fontSize = 9.sp)
+            }
+        }
+    }
 }
 
 @Composable
-private fun StatusRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = Muted, fontSize = 12.sp)
-        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+private fun ServerScreen(padding: PaddingValues) {
+    Page(Modifier.padding(padding)) {
+        BrandHeader()
+        Text("ИГРОВОЙ СЕРВЕР", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Dns, null, tint = Red, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("BLACK GLOBAL", fontWeight = FontWeight.Black, fontSize = 17.sp)
+                        Text("CRMP / SA-MP • MazeHost", color = TextMuted, fontSize = 11.sp)
+                    }
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                InfoLine("Адрес", "Ожидает IP-адрес")
+                InfoLine("Порт", "Ожидает порт")
+                InfoLine("Игроки онлайн", "Не подключено")
+                Surface(color = Color(0xFF33252A), shape = RoundedCornerShape(10.dp)) {
+                    Text("СЕРВЕР ЕЩЁ НЕ НАСТРОЕН", color = Color(0xFFFFB1B9), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                }
+            }
+        }
+        Text("После получения IP и порта добавим запрос статуса SA-MP и покажем реальный онлайн.", color = TextMuted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun UpdatesScreen(padding: PaddingValues) {
+    Page(Modifier.padding(padding)) {
+        BrandHeader()
+        Text("ЦЕНТР ОБНОВЛЕНИЙ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Icon(Icons.Default.CloudSync, null, tint = Red, modifier = Modifier.size(32.dp))
+                Text("Обновления BLACK GLOBAL", fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Text("Текущая версия лаунчера: 0.1.0", color = TextMuted, fontSize = 12.sp)
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                InfoLine("Проверка обновлений", "Ожидает HTTPS-адрес")
+                InfoLine("Обновления игры", "Через поддерживаемый источник клиента")
+                Text("Собственную проверку версий и загрузку APK лаунчера подключим после настройки HTTPS-манифеста и места размещения сборок.", color = TextMuted, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(padding: PaddingValues, gameInstalled: Boolean) {
+    Page(Modifier.padding(padding)) {
+        BrandHeader()
+        Text("ПРОФИЛЬ", color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(58.dp).background(Red.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Person, null, tint = Red, modifier = Modifier.size(30.dp))
+                }
+                Text("Игрок BLACK GLOBAL", fontWeight = FontWeight.Black, fontSize = 17.sp)
+                InfoLine("Версия лаунчера", "0.1.0")
+                InfoLine("Игровой клиент", if (gameInstalled) "Обнаружен" else "Не обнаружен")
+                InfoLine("Платформа", "Android")
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = TextMuted, fontSize = 12.sp)
+        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
