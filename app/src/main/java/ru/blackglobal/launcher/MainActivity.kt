@@ -29,10 +29,12 @@ private val Muted = Color(0xFF9B9B9B)
 
 class MainActivity : ComponentActivity() {
     // Replace only after verifying the official game's Android package ID.
-    private val officialGamePackage = "REPLACE_WITH_OFFICIAL_PACKAGE_ID"
+    private val officialGamePackage = "com.storm.russia"
+    private val gameInstalled = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        gameInstalled.value = isGameInstalled()
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -42,6 +44,7 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 LauncherHome(
+                    gameInstalled = gameInstalled.value,
                     onPlay = { launchOfficialGame() },
                     onInstall = { showIntegrationNotice() },
                     onUpdate = { showIntegrationNotice() }
@@ -50,11 +53,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        gameInstalled.value = isGameInstalled()
+    }
+
+    private fun isGameInstalled(): Boolean = try {
+        packageManager.getApplicationInfo(officialGamePackage, 0)
+        true
+    } catch (_: PackageManager.NameNotFoundException) {
+        false
+    }
+
     private fun launchOfficialGame() {
-        if (officialGamePackage.startsWith("REPLACE_")) {
-            showIntegrationNotice()
-            return
-        }
 
         val launchIntent = packageManager.getLaunchIntentForPackage(officialGamePackage)
         if (launchIntent == null) {
@@ -75,6 +86,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LauncherHome(
+    gameInstalled: Boolean,
     onPlay: () -> Unit,
     onInstall: () -> Unit,
     onUpdate: () -> Unit
@@ -181,7 +193,7 @@ private fun LauncherHome(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Black Russia", fontWeight = FontWeight.Bold)
-                                Text("Ожидает подключения клиента", color = Muted, fontSize = 12.sp)
+                                Text(if (gameInstalled) "Игра установлена" else "Игра не обнаружена", color = if (gameInstalled) Color(0xFF75D69A) else Muted, fontSize = 12.sp)
                             }
                             Text("—", color = Muted)
                         }
@@ -202,7 +214,7 @@ private fun LauncherHome(
                         ) {
                             Icon(Icons.Default.Download, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("УСТАНОВИТЬ КЛИЕНТ")
+                            Text("ИСТОЧНИК УСТАНОВКИ НЕ ПОДКЛЮЧЁН")
                         }
                     }
                 }
@@ -237,7 +249,7 @@ private fun LauncherHome(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatusRow("Интеграция клиента", "Ожидает данные")
+                        StatusRow("Black Russia", if (gameInstalled) "Установлена" else "Не найдена")
                         StatusRow("Источник обновлений", "Не настроен")
                         StatusRow("Версия лаунчера", "0.1.0")
                     }
