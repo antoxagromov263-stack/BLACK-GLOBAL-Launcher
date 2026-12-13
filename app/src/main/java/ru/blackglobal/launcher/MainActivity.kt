@@ -92,6 +92,7 @@ private fun LauncherHome(
     onUpdate: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val contextForToast = androidx.compose.ui.platform.LocalContext.current
     val tabNames = listOf("Главная", "Серверы", "Обновления", "Профиль")
     val tabIcons = listOf(
         Icons.Default.Home,
@@ -215,6 +216,54 @@ private fun LauncherHome(
                             Icon(Icons.Default.Download, null)
                             Spacer(Modifier.width(8.dp))
                             Text("ИСТОЧНИК УСТАНОВКИ НЕ ПОДКЛЮЧЁН")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Card(
+                        modifier = Modifier.weight(1f).height(112.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                        shape = RoundedCornerShape(18.dp),
+                        onClick = { selectedTab = 1 }
+                    ) {
+                        Row(
+                            Modifier.fillMaxSize().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Dns, null, tint = AccentRed, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("СЕРВЕРЫ", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                Text("Выбрать игровой сервер", color = Muted, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.Default.ChevronRight, null, tint = Muted)
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.weight(1f).height(112.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                        shape = RoundedCornerShape(18.dp),
+                        onClick = { Toast.makeText(contextForToast, "Ссылки на официальные соцсети добавим после подтверждения адресов.", Toast.LENGTH_LONG).show() }
+                    ) {
+                        Row(
+                            Modifier.fillMaxSize().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Groups, null, tint = AccentRed, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("СОЦСЕТИ", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                Text("Новости и сообщество", color = Muted, fontSize = 11.sp)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Icon(Icons.Default.ChevronRight, null, tint = Muted)
                         }
                     }
                 }
