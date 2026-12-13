@@ -30,8 +30,8 @@ private val TextMuted = Color(0xFF9297A5)
 private val Green = Color(0xFF56D69A)
 
 class MainActivity : ComponentActivity() {
-    // Keep this package ID until the installed client is deliberately changed.
-    private val gamePackage = "com.storm.russia"
+    // Prefer the previously verified build, then try the official Play package.
+    private val gamePackages = listOf("com.storm.russia", "com.launcher.brgame")
     private val installed = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,16 +59,21 @@ class MainActivity : ComponentActivity() {
         installed.value = isGameInstalled()
     }
 
-    private fun isGameInstalled(): Boolean = try {
-        packageManager.getApplicationInfo(gamePackage, 0)
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
+    private fun installedGamePackage(): String? = gamePackages.firstOrNull { pkg ->
+        try {
+            packageManager.getApplicationInfo(pkg, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
     }
 
+    private fun isGameInstalled(): Boolean = installedGamePackage() != null
+
     private fun launchGame() {
-        val intent = packageManager.getLaunchIntentForPackage(gamePackage)
-        if (intent == null) notice("Клиент $gamePackage не найден на устройстве.")
+        val pkg = installedGamePackage()
+        val intent = pkg?.let(packageManager::getLaunchIntentForPackage)
+        if (intent == null) notice("Совместимый клиент Black Russia не найден. Установите его из официального источника.")
         else startActivity(intent)
     }
 
